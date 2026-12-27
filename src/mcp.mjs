@@ -30,9 +30,17 @@ export function createMcpClient(url, { fetch = globalThis.fetch, origin, timeout
       ...(session ? { 'mcp-session-id': session } : {}),
     };
     const started = Date.now();
-    const response = await fetch(url, {
+    let response = await fetch(url, {
       method: 'POST', headers, body: JSON.stringify(message), signal: AbortSignal.timeout(timeoutMs),
     });
+    // A browser follows a 307 or 308 with the same POST, as a server that adds or drops a final slash sends.
+    const location = response.headers.get('location');
+    if ((response.status === 307 || response.status === 308) && location) {
+      url = new URL(location, url).href;
+      response = await fetch(url, {
+        method: 'POST', headers, body: JSON.stringify(message), signal: AbortSignal.timeout(timeoutMs),
+      });
+    }
     session = response.headers.get('mcp-session-id') ?? session;
     const body = await response.text();
     return { response, body, ms: Date.now() - started };
@@ -47,6 +55,7 @@ export function createMcpClient(url, { fetch = globalThis.fetch, origin, timeout
     request,
     notify: (method, params = {}) => post({ jsonrpc: '2.0', method, params }),
     get session() { return session; },
+    get url() { return url; },
     async initialize() {
       const result = await request('initialize', {
         protocolVersion: PROTOCOL, capabilities: {}, clientInfo: { name: 'aiconnect-doctor', version: '0.1.0' },

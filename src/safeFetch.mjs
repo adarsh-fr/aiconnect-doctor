@@ -20,7 +20,7 @@ export function isPrivateAddress(ip) {
   return lower === '::1' || lower === '::' || /^f[cd]/.test(lower) || /^fe[89ab]/.test(lower);
 }
 
-export function createSafeFetch({ fetch = globalThis.fetch, lookup = (host) => dns.lookup(host, { all: true }), maxRequests = 60 } = {}) {
+export function createSafeFetch({ fetch = globalThis.fetch, lookup = (host) => dns.lookup(host, { all: true }), maxRequests = 120 } = {}) {
   let count = 0;
   return async (input, init = {}) => {
     const url = new URL(input instanceof URL ? input.href : input);

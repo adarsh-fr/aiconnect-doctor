@@ -137,3 +137,54 @@ test('the page a redirect leads to is the one checked', async () => {
   assert.equal(report.url, `${SITE}/`);
   assert.deepEqual(titles(report, 'block'), []);
 });
+
+test('a key and an MCP route in a chunk the entry script imports are found', async () => {
+  const routes = site({
+    [`GET ${SITE}/`]: html('<!doctype html><link rel="modulepreload" href="/assets/vendor-1.js"><script type="module" src="/assets/index-1.js"></script>'),
+    [`GET ${SITE}/assets/index-1.js`]: plain('import "./vendor-1.js";const open=()=>import("./chat-9.js");'),
+    [`GET ${SITE}/assets/vendor-1.js`]: plain('export const v=1;'),
+    [`GET ${SITE}/assets/chat-9.js`]: plain(`const c=new AiConnect({siteKey:"${KEY}"});new McpToolSource("/api/mcp","docs");`),
+  });
+  const report = await diagnose(`${SITE}/`, { fetch: fakeWeb(routes), resolveTxt: noTxt });
+  assert.deepEqual(titles(report, 'block'), []);
+  assert.ok(titles(report, 'ok').includes('A script of the home page holds the MCP path'));
+});
+
+test('a docs path that only mentions mcp is not taken for the MCP server, and a 308 to the route is followed', async () => {
+  const routes = site({
+    [`GET ${SITE}/`]: html('<script type="module" src="/a.js"></script>'),
+    [`GET ${SITE}/a.js`]: plain(`new AiConnect({siteKey:"${KEY}"});const d="/docs/guides/mcp-tools/";new McpToolSource("/mcp/","s");`),
+    [`* ${SITE}/mcp/`]: () => new Response(null, { status: 308, headers: { location: '/mcp' } }),
+    [`* ${SITE}/mcp`]: mcpServer(),
+  });
+  const report = await diagnose(`${SITE}/`, { fetch: fakeWeb(routes), resolveTxt: noTxt });
+  assert.deepEqual(titles(report, 'block'), []);
+  assert.ok(titles(report, 'ok').includes('The MCP server lists 1 tool'));
+  assert.ok(!report.findings.some((item) => item.detail.includes('mcp-tools')));
+});
+
+test('a key that ends in a dash is read whole, so a matching stated key passes', async () => {
+  const dashed = 'tpk_fNTnoVjg_25H6coWU6HqVld-';
+  const report = await diagnose(`${SITE}/`, {
+    fetch: fakeWeb(site({
+      [`GET ${SITE}/`]: html(`${chatPage({ key: dashed })}<script>window.shopChat = { mcp: '/api/mcp' };</script>`),
+      [`GET ${SITE}/.well-known/tensorpass-site.txt`]: plain(`tensorpass-key=${dashed}\n`),
+    })),
+    resolveTxt: noTxt,
+  });
+  assert.deepEqual(titles(report, 'block'), []);
+  assert.ok(report.findings.some((item) => item.detail === dashed));
+});
+
+test('a site on a shared host such as vercel.app is told Explore never lists it, not that its domain line is missing', async () => {
+  const host = 'https://shop-demo.vercel.app';
+  const report = await diagnose(`${host}/`, {
+    fetch: fakeWeb({
+      [`GET ${host}/`]: html(scriptedHome),
+      [`* ${host}/api/mcp`]: mcpServer(),
+    }),
+    resolveTxt: noTxt,
+  });
+  assert.deepEqual(titles(report, 'block'), []);
+  assert.ok(titles(report, 'warn').includes('Explore never lists a site on vercel.app, a shared host'));
+});

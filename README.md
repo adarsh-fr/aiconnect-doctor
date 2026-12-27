@@ -6,6 +6,8 @@ A site can add the chat, see it answer on the developer's own machine, and still
 
 `aiconnect-doctor` reads the page, its scripts, the domain's key line and the MCP server, and reports each of these in one run.
 
+**On 100 live AI Connect sites (27 Dec 2026):** of the 77 that load AI Connect, 45 ship without a site key, mostly because the key comes from a build variable that was never set on the host. They get no free answers, no Sign in with TensorPass and no connector. The method and the counts are in [`SURVEY.md`](SURVEY.md). Try it on your own site: https://aiconnect-doctor-adarsh-rai-s-projects.vercel.app
+
 ```bash
 npx aiconnect-doctor https://www.shop.example/ --call --html report.html
 ```
@@ -44,7 +46,7 @@ It only reads. It calls a tool only with `--call`, and only one whose `annotatio
 
 - **On a deploy:** the exit code is 1 when something blocks visitors or TensorPass, so `npx aiconnect-doctor https://staging.shop.example/` can gate a release.
 - **As a JSON report:** `--json`, for an agency that checks every client site.
-- **Hosted:** `api/check.mjs` is a serverless route (`/api/check?url=...`) that runs the same checks for anyone who types an address. Its fetch takes https on port 443 only and refuses any host that resolves to a private, loopback or link-local network, so it cannot be turned on the host's own network.
+- **Hosted:** at https://aiconnect-doctor-adarsh-rai-s-projects.vercel.app, for anyone who types an address. `api/check.mjs` is the serverless route (`/api/check?url=...`, with `&format=json` for JSON), and `api/survey.mjs` checks up to 8 sites in one call. Its fetch takes https on port 443 only and refuses any host that resolves to a private, loopback or link-local network, so it cannot be turned on the host's own network.
 
 No dependencies. Node.js 20 or later.
 
@@ -54,7 +56,7 @@ No dependencies. Node.js 20 or later.
 npm test
 ```
 
-15 tests run each check on an in-memory web: a site set up as the README says, a missing key, a key stated on the wrong host or a stale key, a key in a TXT record, an MCP server on a subdomain, missing CORS, a session the browser cannot read, a tool result that the guard holds back, a bundled React page, redirects, and the hosted fetch's network guard.
+20 tests run each check on an in-memory web: a site set up as the README says, a missing key, a key stated on the wrong host or a stale key, a key that ends in a dash, a key in a TXT record, a site on a shared host such as vercel.app, an MCP server on a subdomain, missing CORS, a session the browser cannot read, a tool result that the guard holds back, a bundled React page, redirects, and the hosted fetch's network guard.
 
 ## Licence
 

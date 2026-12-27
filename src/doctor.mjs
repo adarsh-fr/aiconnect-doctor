@@ -4,13 +4,13 @@
 
 import { announcement } from './announce.mjs';
 import { checkCors, postCorsProblems } from './cors.mjs';
-import { otherHost, txtKeys, wellKnownKeys } from './keys.mjs';
+import { otherHost, sharedHost, txtKeys, wellKnownKeys } from './keys.mjs';
 import { createMcpClient, resultText } from './mcp.mjs';
 import { readBundle, readHtml } from './page.mjs';
 import { heldAddresses, longNumbers, MAX_RESULT_BYTES, reviewTool, smallestArguments } from './tools.mjs';
 
 const RANK = { block: 0, warn: 1, ok: 2 };
-const MAX_BUNDLES = 12;
+const MAX_SCRIPTS = 40;
 const MAX_BUNDLE_BYTES = 4_000_000;
 const isLocal = (host) => host === 'localhost' || host === '127.0.0.1';
 
@@ -29,21 +29,45 @@ async function readPage(url, fetch) {
   throw new Error('more than 4 redirects');
 }
 
-// The text of the inline scripts of a page and of its same-origin scripts, to look for a string in them.
-async function scriptTexts(pageHtml, pageUrl, fetch) {
-  const inline = [...pageHtml.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map((match) => match[1]);
+// Every script a page runs: its inline scripts, then its same-origin scripts and module preloads, and the chunks those
+// import, breadth first, up to MAX_SCRIPTS files. A bundler (Vite, Next.js) puts the client and its key in a chunk the
+// entry script imports, often only when the chat opens, so reading the entry alone misses them.
+const IMPORTED = /(?:\bimport\s*\(?|\bfrom)\s*["'`]([^"'`]+\.m?js)["'`]|["'`](\/[\w\-./@]+\.m?js)["'`]/g;
+async function collectScripts(pageHtml, pageUrl, fetch) {
   const origin = new URL(pageUrl).origin;
-  const sources = [...pageHtml.matchAll(/<script\b[^>]*\bsrc\s*=\s*["']([^"']+)["']/gi)]
-    .map((match) => { try { return new URL(match[1], pageUrl); } catch { return null; } })
-    .filter((url) => url && url.origin === origin).slice(0, MAX_BUNDLES);
-  const fetched = await Promise.all(sources.map(async (url) => {
-    try {
-      return await (await fetch(url, { signal: AbortSignal.timeout(10_000) })).text();
-    } catch {
-      return '';
+  const inline = [...pageHtml.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map((match) => match[1]).filter(Boolean);
+  const queue = [...pageHtml.matchAll(/<script\b[^>]*\bsrc\s*=\s*["']([^"']+)["']/gi),
+    ...pageHtml.matchAll(/<link\b[^>]*\brel\s*=\s*["']?modulepreload["']?[^>]*\bhref\s*=\s*["']([^"']+)["']/gi)]
+    .map((match) => ({ src: match[1], base: pageUrl }));
+  for (const code of inline) {
+    queue.push(...[...code.matchAll(IMPORTED)].map((match) => ({ src: match[1] ?? match[2], base: pageUrl })));
+  }
+  const seen = new Set();
+  const codes = [...inline];
+  while (queue.length && seen.size < MAX_SCRIPTS) {
+    const batch = [];
+    while (queue.length && seen.size + batch.length < MAX_SCRIPTS) {
+      const { src, base } = queue.shift();
+      let url;
+      try { url = new URL(src, base); } catch { continue; }
+      if (url.origin !== origin || seen.has(url.href)) { continue; }
+      seen.add(url.href);
+      batch.push(url);
     }
-  }));
-  return [...inline, ...fetched];
+    const fetched = await Promise.all(batch.map(async (url) => {
+      try {
+        const code = await (await fetch(url, { signal: AbortSignal.timeout(10_000) })).text();
+        return code.length <= MAX_BUNDLE_BYTES ? { url, code } : null;
+      } catch {
+        return null;
+      }
+    }));
+    for (const item of fetched.filter(Boolean)) {
+      codes.push(item.code);
+      queue.push(...[...item.code.matchAll(IMPORTED)].map((match) => ({ src: match[1] ?? match[2], base: item.url.href })));
+    }
+  }
+  return codes;
 }
 
 // TensorPass keeps an announced address only when a script the home page loads holds its path as a string
@@ -56,7 +80,7 @@ async function homeHoldsPath({ address, fetch, add }) {
   } catch {
     return;
   }
-  const texts = await scriptTexts(home.html, `${origin}/`, fetch);
+  const texts = await collectScripts(home.html, `${origin}/`, fetch);
   if (texts.some((text) => text.includes(pathname))) {
     add('ok', 'MCP', 'A script of the home page holds the MCP path', pathname);
   } else {
@@ -65,22 +89,6 @@ async function homeHoldsPath({ address, fetch, add }) {
         + `No script of ${origin}/ holds ${pathname}${home.html.includes(pathname) ? ' (the HTML has it, in an attribute)' : ''}.`,
       'Load the chat on the home page with the path in its script, or write the address at plan.tensorpass.app/sites.');
   }
-}
-
-async function readBundles(sources, pageUrl, fetch) {
-  const origin = new URL(pageUrl).origin;
-  const sameOrigin = sources.map((src) => { try { return new URL(src, pageUrl); } catch { return null; } })
-    .filter((url) => url && url.origin === origin).slice(0, MAX_BUNDLES);
-  const read = await Promise.all(sameOrigin.map(async (url) => {
-    try {
-      const response = await fetch(url, { signal: AbortSignal.timeout(10_000) });
-      const code = await response.text();
-      return code.length <= MAX_BUNDLE_BYTES ? readBundle(code) : null;
-    } catch {
-      return null;
-    }
-  }));
-  return read.filter(Boolean);
 }
 
 function siteChecks({ page, html, bundles, add }) {
@@ -111,7 +119,9 @@ async function keyChecks({ page, keys, add, fetch, resolveTxt }) {
     add('block', 'Site key', 'No site key on the page',
       'Without a key, visitors get no free answers, the connect window offers no TensorPass sign-in, Explore never lists '
         + 'the site and TensorPass\'s connector cannot reach its tools. Since 0.1.25 the SDK warns about it in the console.',
-      `Run npx @tensorpass/aiconnect site-key ${pageUrl.hostname} and pass the key to the client.`);
+      `Run npx @tensorpass/aiconnect site-key ${pageUrl.hostname} and pass the key to the client. If your code reads it `
+        + 'from a build variable such as NEXT_PUBLIC_TENSORPASS_SITE_KEY or VITE_TENSORPASS_SITE_KEY, set that variable '
+        + 'on the host and rebuild: a variable set only in your local .env ships as undefined.');
     return;
   }
   if (keys.length > 1) {
@@ -124,6 +134,14 @@ async function keyChecks({ page, keys, add, fetch, resolveTxt }) {
     return;
   }
   const host = pageUrl.hostname;
+  const shared = sharedHost(host);
+  if (shared) {
+    add('warn', 'Domain', `Explore never lists a site on ${shared}, a shared host`,
+      `Since 25 December 2026 Explore leaves out every site on a shared host. The key still turns on the free answers `
+        + `and Sign in with TensorPass on ${host}, and a tensorpass-key line there does not bring the site into Explore.`,
+      'To be listed, serve the site on a domain of its own, create a key for that domain and publish its line there.');
+    return;
+  }
   const [fileHere, recordHere] = await Promise.all([
     wellKnownKeys(pageUrl.origin, { fetch }), txtKeys(host, { resolveTxt }),
   ]);
@@ -183,8 +201,18 @@ async function callReadOnlyTools({ client, tools, server, add }) {
   }
 }
 
-async function serverChecks({ server, page, add, fetch, call }) {
+async function serverChecks({ server, page, add, fetch, call, inferred }) {
   const pageOrigin = new URL(page.finalUrl).origin;
+  if (inferred) {
+    const probe = createMcpClient(new URL(server, page.finalUrl).href, { fetch });
+    const answer = await probe.initialize().catch(() => null);
+    if (!answer?.answer?.result) {
+      add('warn', 'MCP', `${server} is named in the page's scripts but does not answer as an MCP server`,
+        'The check found this route in the scripts. If the chat reads another address, give that page to the check.', '');
+      return;
+    }
+    server = probe.url;
+  }
   const { address, resolved, reasons } = announcement(server, page.finalUrl);
   if (address) {
     add('ok', 'MCP', 'The page announces its MCP server to TensorPass', address);
@@ -252,18 +280,23 @@ export async function diagnose(url, { fetch = globalThis.fetch, resolveTxt, call
     add('block', 'Page', 'The page does not load', `${url}: ${error.message}`, 'Check the address.');
     return { url, findings };
   }
+  if (page.status >= 400) {
+    add('block', 'Page', `The page answers HTTP ${page.status}`, page.finalUrl, 'Check the address, or that the site is up.');
+    return { url: page.finalUrl, checkedAt: new Date().toISOString(), findings };
+  }
   const html = readHtml(page.html);
-  const bundles = await readBundles(html.scriptSources, page.finalUrl, fetch);
+  const bundles = (await collectScripts(page.html, page.finalUrl, fetch)).map(readBundle);
   siteChecks({ page, html, bundles, add });
   const keys = [...new Set([...html.keys, ...bundles.flatMap((bundle) => bundle.keys)])];
   await keyChecks({ page, keys, add, fetch, resolveTxt });
-  const servers = html.mcp.length ? html.mcp : [...new Set(bundles.flatMap((bundle) => bundle.mcp))].slice(0, 2);
+  const inferred = !html.mcp.length;
+  const servers = inferred ? [...new Set(bundles.flatMap((bundle) => bundle.mcp))].slice(0, 2) : html.mcp;
   if (!servers.length) {
     add('warn', 'MCP', 'The chat reads no MCP server', 'Without tools, the model answers from what it knows, not from the site.',
       'Give <aiconnect-chat> an mcp address, or the client a McpToolSource.');
   }
   for (const server of servers.slice(0, 2)) {
-    await serverChecks({ server, page, add, fetch, call });
+    await serverChecks({ server, page, add, fetch, call, inferred });
   }
   findings.sort((a, b) => RANK[a.level] - RANK[b.level]);
   return { url: page.finalUrl, checkedAt: new Date().toISOString(), findings };

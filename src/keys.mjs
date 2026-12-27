@@ -30,3 +30,13 @@ export async function txtKeys(host, { resolveTxt = dnsPromises.resolveTxt } = {}
     return [];
   }
 }
+
+// Since 25 December 2026 Explore leaves out every site on a shared host, one under which anyone publishes a site of
+// their own (the private section of the Public Suffix List, plus a few). The key still works there for the free
+// answers and the sign in. This list holds the common ones, not the whole Public Suffix List.
+const SHARED_HOSTS = [
+  'vercel.app', 'github.io', 'netlify.app', 'pages.dev', 'workers.dev', 'onrender.com', 'herokuapp.com', 'fly.dev',
+  'web.app', 'firebaseapp.com', 'surge.sh', 'glitch.me', 'up.railway.app', 'replit.app', 'sslip.io', 'nip.io',
+  'csb.app', 'webcontainer.io', 'webcontainer-api.io', 'gitlab.io', 'azurestaticapps.net', 'amplifyapp.com',
+];
+export const sharedHost = (host) => SHARED_HOSTS.find((suffix) => host === suffix || host.endsWith(`.${suffix}`)) ?? null;
