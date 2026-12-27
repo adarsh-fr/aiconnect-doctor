@@ -6,7 +6,8 @@ export function summary(findings) {
   const blocks = findings.filter((item) => item.level === 'block').length;
   const warns = findings.filter((item) => item.level === 'warn').length;
   if (blocks) {
-    return `${blocks} problem${blocks > 1 ? 's' : ''} stop${blocks > 1 ? '' : 's'} visitors or TensorPass, and ${warns} more to fix`;
+    const stop = `${blocks} problem${blocks > 1 ? 's' : ''} stop${blocks > 1 ? '' : 's'} visitors or TensorPass`;
+    return warns ? `${stop}, and ${warns} more to fix` : stop;
   }
   return warns ? `Works, with ${warns} thing${warns > 1 ? 's' : ''} to fix` : 'Ready: every check passes';
 }

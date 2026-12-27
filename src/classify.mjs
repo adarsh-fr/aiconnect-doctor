@@ -6,9 +6,9 @@ export const RESULTS = [
   { id: 'no_sdk', label: 'No AI Connect found on the page' },
   { id: 'no_key', label: 'Ships without its site key' },
   { id: 'domain', label: 'Key on its own domain, but the domain does not state it' },
-  { id: 'shared', label: 'Key on a shared host, which Explore never lists' },
+  { id: 'shared', label: 'Key and MCP tools work, on a shared host Explore never lists' },
   { id: 'no_mcp', label: 'Key in place, but the chat reads no MCP server' },
-  { id: 'ready', label: 'Key in place and MCP tools announced' },
+  { id: 'ready', label: 'Key and MCP tools work, on its own domain' },
 ];
 
 export function classify(report) {

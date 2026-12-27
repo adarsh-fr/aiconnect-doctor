@@ -25,14 +25,32 @@ export async function checkAll(sites, { makeFetch = createSafeFetch, resolveTxt 
   return reports;
 }
 
+// One round of checks at most every 30 minutes on each running instance, shared by the visits that arrive while it
+// runs, so the board never sends the sites more than that, whatever the CDN does.
+const FRESH_MS = 30 * 60 * 1000;
+let last = null;
+let running = null;
+
+async function freshBoard() {
+  if (last && Date.now() - last.at < FRESH_MS) return last.body;
+  running ??= (async () => {
+    const started = Date.now();
+    const reports = await checkAll(BOARD_SITES);
+    const body = {
+      checkedAt: new Date().toISOString(),
+      seconds: Math.round((Date.now() - started) / 1000),
+      results: RESULTS,
+      ...tally(reports),
+    };
+    last = { at: Date.now(), body };
+    return body;
+  })().finally(() => { running = null; });
+  return running;
+}
+
 export default async function handler(request, response) {
-  const started = Date.now();
-  const reports = await checkAll(BOARD_SITES);
-  response.setHeader('cache-control', 'public, s-maxage=1800, stale-while-revalidate=86400');
-  response.status(200).json({
-    checkedAt: new Date().toISOString(),
-    seconds: Math.round((Date.now() - started) / 1000),
-    results: RESULTS,
-    ...tally(reports),
-  });
+  const body = await freshBoard();
+  response.setHeader('cache-control', 'public, max-age=60, s-maxage=1800, stale-while-revalidate=86400');
+  response.setHeader('vercel-cdn-cache-control', 'max-age=1800');
+  response.status(200).json(body);
 }

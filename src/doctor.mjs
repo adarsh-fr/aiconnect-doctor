@@ -263,7 +263,7 @@ async function serverChecks({ server, page, add, fetch, call, inferred }) {
   const design = tools.flatMap(reviewTool);
   if (design.length) {
     add('warn', 'Tools', `${design.length} tool design finding${design.length > 1 ? 's' : ''}`, design.join('\n'),
-      'The model picks and fills tools from these alone.');
+      'Give each argument a description and a limit: the model picks and fills a tool from these alone.');
   }
   if (call) {
     await callReadOnlyTools({ client, tools, server: url, add });
@@ -278,7 +278,7 @@ export async function diagnose(url, { fetch = globalThis.fetch, resolveTxt, call
     page = await readPage(url, fetch);
   } catch (error) {
     add('block', 'Page', 'The page does not load', `${url}: ${error.message}`, 'Check the address.');
-    return { url, findings };
+    return { url, checkedAt: new Date().toISOString(), findings };
   }
   if (page.status >= 400) {
     add('block', 'Page', `The page answers HTTP ${page.status}`, page.finalUrl, 'Check the address, or that the site is up.');
