@@ -1,0 +1,35 @@
+AI Connect check of https://www.lena-books.example/
+3 problems stop visitors or TensorPass, and 4 more to fix
+
+BLOCKS Domain    The key is stated on lena-books.example, not on www.lena-books.example where the chat runs
+                 https://www.lena-books.example/.well-known/tensorpass-site.txt answered 404, and _tensorpass.www.lena-books.example has no key line.
+                 Fix: Publish tensorpass-key=tpk_Test1234567890abcdEF on www.lena-books.example too, in the file or the TXT record.
+BLOCKS MCP       Browsers on the site cannot read the MCP server's answers
+                 the server gives a session but does not expose mcp-session-id, so the browser cannot read it back
+                 Fix: Add the CORS headers to the POST answers too.
+BLOCKS Answers   Every answer that repeats "www.lena-books.example/piranesi" is held back
+                 searchBooks returns "www.lena-books.example/piranesi", which the answer guard does not take as an address the tool gave, so the visitor reads the safe answer instead.
+                 Fix: Return https://www.lena-books.example/piranesi.
+FIX    SDK       @tensorpass/aiconnect-elements is not pinned to a version
+                 An unpinned script changes under the site at each release.
+                 Fix: Load @tensorpass/aiconnect-elements@0.1 from the CDN, as the README does.
+FIX    MCP       TensorPass's connector and Explore will not reach this MCP server
+                 The chat reads https://api.lena-books.example/mcp, but the page does not announce it: it is on api.lena-books.example, not on the page's own host www.lena-books.example (a subdomain counts as another host).
+                 Fix: Serve the MCP route on https on the page's own host, such as /api/mcp.
+FIX    Tools     4 tool design findings
+                 searchBooks: name it a verb and a noun in snake case, such as search_products
+                 searchBooks: the description says too little for a model to choose the tool
+                 searchBooks.q has no description, and the model reads only names, descriptions and schemas
+                 searchBooks.q has no maxLength
+                 Fix: The model picks and fills tools from these alone.
+FIX    Tools     searchBooks returns numbers JavaScript rounds
+                 9007199254740993123
+                 Fix: Return such ids as strings.
+OK     SDK       The page loads AI Connect
+                 @tensorpass/aiconnect-elements
+OK     Site key  The page carries a site key
+                 tpk_Test1234567890abcdEF
+OK     Tools     The MCP server lists 1 tool
+                 searchBooks
+OK     Tools     searchBooks answers
+                 104 bytes in 0 ms on https://api.lena-books.example/mcp.

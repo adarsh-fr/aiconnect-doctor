@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Connect site check</title>
+<style>
+:root { --paper:#f6f4ef; --ink:#1c1b19; --muted:#5d5a53; --rule:#d9d4c9; --accent:#1f4f8a; }
+body { margin:0; background:var(--paper); color:var(--ink); font:16px/1.55 ui-sans-serif, system-ui, sans-serif; }
+main { max-width:640px; margin:0 auto; padding:72px 24px; }
+h1 { font-size:30px; font-weight:600; letter-spacing:-.02em; margin:0 0 12px; }
+p { color:var(--muted); margin:0 0 28px; max-width:56ch; }
+form { display:flex; gap:8px; }
+input { flex:1; min-width:0; font:inherit; padding:10px 12px; border:1px solid var(--rule); border-radius:6px; background:#fff; }
+button { font:inherit; font-weight:600; padding:10px 16px; border:0; border-radius:6px; background:var(--accent); color:#fff; cursor:pointer; }
+small { display:block; margin-top:14px; color:var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Is AI Connect set up right on your site?</h1>
+  <p>Give the page that shows the chat. The check reads the page, your domain's key line and your MCP server, the way TensorPass and your visitors' browsers do, and lists what to fix.</p>
+  <form action="/api/check" method="get">
+    <label for="url" hidden>Page address</label>
+    <input id="url" name="url" type="url" required placeholder="https://www.shop.example/">
+    <button type="submit">Check</button>
+  </form>
+  <small>It only reads. It never calls your tools here.</small>
+</main>
+</body>
+</html>

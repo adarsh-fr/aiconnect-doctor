@@ -1,0 +1,6 @@
+aiconnect-doctor
+Copyright 2026 Adarsh Rai
+
+The tool design rules in src/tools.mjs follow mcp-check.mjs of the aiconnect-mcp-tools skill, and the announcement
+rule in src/announce.mjs follows mcpAnnouncement.ts, both from AI Connect by TensorPass
+(https://github.com/tensorpass/aiconnect), licensed under the Apache License 2.0.

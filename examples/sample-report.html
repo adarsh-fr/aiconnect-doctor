@@ -1,0 +1,84 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Connect check of https://www.lena-books.example/</title>
+<style>
+:root{--paper:#f6f4ef;--ink:#1c1b19;--muted:#5d5a53;--rule:#d9d4c9;--block:#9b2c1f;--warn:#8a5a00;--ok:#2f6b3a}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 ui-sans-serif,system-ui,sans-serif}
+main{max-width:860px;margin:0 auto;padding:56px 24px}
+h1{font-size:28px;font-weight:600;letter-spacing:-.02em;margin:0 0 6px}h3{margin:0;font-size:17px;font-weight:600}
+.meta{color:var(--muted);margin:0 0 32px;font-size:14px}.meta code{font:13px ui-monospace,monospace}
+ul{list-style:none;margin:0;padding:0;border-top:1px solid var(--rule)}
+li{display:grid;grid-template-columns:72px 1fr;gap:16px;padding:18px 0;border-bottom:1px solid var(--rule)}
+.tag{font:600 12px ui-monospace,monospace;letter-spacing:.04em;padding-top:3px}
+.block .tag{color:var(--block)}.warn .tag{color:var(--warn)}.ok .tag{color:var(--ok)}
+.area{margin:0 0 2px;color:var(--muted);font-size:13px}.detail{margin:6px 0 0;color:var(--muted);font-size:14px;overflow-wrap:anywhere}
+.fix{margin:8px 0 0;font-size:14px}.fix b{font-weight:600;margin-right:6px}
+</style></head><body><main>
+<h1>3 problems stop visitors or TensorPass, and 4 more to fix</h1>
+<p class="meta">AI Connect check of <code>https://www.lena-books.example/</code> on 2026-12-27T17:57:00.429Z</p>
+<ul>
+    <li class="block">
+      <span class="tag">BLOCKS</span>
+      <div><p class="area">Domain</p><h3>The key is stated on lena-books.example, not on www.lena-books.example where the chat runs</h3>
+      <p class="detail">https://www.lena-books.example/.well-known/tensorpass-site.txt answered 404, and _tensorpass.www.lena-books.example has no key line.</p>
+      <p class="fix"><b>Fix</b> Publish tensorpass-key=tpk_Test1234567890abcdEF on www.lena-books.example too, in the file or the TXT record.</p></div>
+    </li>
+    <li class="block">
+      <span class="tag">BLOCKS</span>
+      <div><p class="area">MCP</p><h3>Browsers on the site cannot read the MCP server&#39;s answers</h3>
+      <p class="detail">the server gives a session but does not expose mcp-session-id, so the browser cannot read it back</p>
+      <p class="fix"><b>Fix</b> Add the CORS headers to the POST answers too.</p></div>
+    </li>
+    <li class="block">
+      <span class="tag">BLOCKS</span>
+      <div><p class="area">Answers</p><h3>Every answer that repeats &quot;www.lena-books.example/piranesi&quot; is held back</h3>
+      <p class="detail">searchBooks returns &quot;www.lena-books.example/piranesi&quot;, which the answer guard does not take as an address the tool gave, so the visitor reads the safe answer instead.</p>
+      <p class="fix"><b>Fix</b> Return https://www.lena-books.example/piranesi.</p></div>
+    </li>
+    <li class="warn">
+      <span class="tag">FIX</span>
+      <div><p class="area">SDK</p><h3>@tensorpass/aiconnect-elements is not pinned to a version</h3>
+      <p class="detail">An unpinned script changes under the site at each release.</p>
+      <p class="fix"><b>Fix</b> Load @tensorpass/aiconnect-elements@0.1 from the CDN, as the README does.</p></div>
+    </li>
+    <li class="warn">
+      <span class="tag">FIX</span>
+      <div><p class="area">MCP</p><h3>TensorPass&#39;s connector and Explore will not reach this MCP server</h3>
+      <p class="detail">The chat reads https://api.lena-books.example/mcp, but the page does not announce it: it is on api.lena-books.example, not on the page&#39;s own host www.lena-books.example (a subdomain counts as another host).</p>
+      <p class="fix"><b>Fix</b> Serve the MCP route on https on the page&#39;s own host, such as /api/mcp.</p></div>
+    </li>
+    <li class="warn">
+      <span class="tag">FIX</span>
+      <div><p class="area">Tools</p><h3>4 tool design findings</h3>
+      <p class="detail">searchBooks: name it a verb and a noun in snake case, such as search_products<br>searchBooks: the description says too little for a model to choose the tool<br>searchBooks.q has no description, and the model reads only names, descriptions and schemas<br>searchBooks.q has no maxLength</p>
+      <p class="fix"><b>Fix</b> The model picks and fills tools from these alone.</p></div>
+    </li>
+    <li class="warn">
+      <span class="tag">FIX</span>
+      <div><p class="area">Tools</p><h3>searchBooks returns numbers JavaScript rounds</h3>
+      <p class="detail">9007199254740993123</p>
+      <p class="fix"><b>Fix</b> Return such ids as strings.</p></div>
+    </li>
+    <li class="ok">
+      <span class="tag">OK</span>
+      <div><p class="area">SDK</p><h3>The page loads AI Connect</h3>
+      <p class="detail">@tensorpass/aiconnect-elements</p>
+      </div>
+    </li>
+    <li class="ok">
+      <span class="tag">OK</span>
+      <div><p class="area">Site key</p><h3>The page carries a site key</h3>
+      <p class="detail">tpk_Test1234567890abcdEF</p>
+      </div>
+    </li>
+    <li class="ok">
+      <span class="tag">OK</span>
+      <div><p class="area">Tools</p><h3>The MCP server lists 1 tool</h3>
+      <p class="detail">searchBooks</p>
+      </div>
+    </li>
+    <li class="ok">
+      <span class="tag">OK</span>
+      <div><p class="area">Tools</p><h3>searchBooks answers</h3>
+      <p class="detail">104 bytes in 0 ms on https://api.lena-books.example/mcp.</p>
+      </div>
+    </li></ul></main></body></html>
