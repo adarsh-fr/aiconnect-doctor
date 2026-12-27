@@ -1,0 +1,14 @@
+# .github/workflows/aiconnect.yml: check every successful deployment (Vercel, Netlify and others post
+# deployment_status), so a build that shipped without NEXT_PUBLIC_TENSORPASS_SITE_KEY turns the check red
+# before visitors meet it.
+name: AI Connect check
+on: deployment_status
+jobs:
+  aiconnect:
+    if: github.event.deployment_status.state == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: adarsh-fr/aiconnect-doctor@main
+        with:
+          url: ${{ github.event.deployment_status.environment_url }}
+          vercel-bypass-secret: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}

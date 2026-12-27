@@ -1,0 +1,7 @@
+{
+  "functions": {
+    "api/check.mjs": { "maxDuration": 60 },
+    "api/survey.mjs": { "maxDuration": 60 },
+    "api/board.mjs": { "maxDuration": 300 }
+  }
+}

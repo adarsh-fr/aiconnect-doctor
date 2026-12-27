@@ -1,0 +1,37 @@
+name: AI Connect site check
+description: Checks a deployed page the way TensorPass and visitors' browsers meet it, and fails when the deploy ships without its site key or another AI Connect problem blocks visitors.
+branding:
+  icon: check-circle
+  color: blue
+inputs:
+  url:
+    description: The deployed page that shows the chat, such as github.event.deployment_status.environment_url.
+    required: true
+  vercel-bypass-secret:
+    description: Vercel's Protection Bypass for Automation secret, to read a protected preview. Sent to the page's own origin only.
+    required: false
+    default: ''
+  call-tools:
+    description: Also call the MCP tools that declare readOnlyHint, with their smallest valid arguments.
+    required: false
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 22
+    - name: Check AI Connect on the deployment
+      shell: bash
+      env:
+        PAGE_URL: ${{ inputs.url }}
+        CALL_TOOLS: ${{ inputs.call-tools }}
+        VERCEL_AUTOMATION_BYPASS_SECRET: ${{ inputs.vercel-bypass-secret }}
+      run: |
+        set -o pipefail
+        flags=(--html aiconnect-report.html)
+        if [ "$CALL_TOOLS" = "true" ]; then flags+=(--call); fi
+        status=0
+        node "$GITHUB_ACTION_PATH/bin/aiconnect-doctor.mjs" "$PAGE_URL" "${flags[@]}" | tee aiconnect-report.txt || status=$?
+        { echo '### AI Connect check'; echo '```text'; cat aiconnect-report.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+        exit "$status"

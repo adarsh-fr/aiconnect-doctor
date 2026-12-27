@@ -50,13 +50,20 @@ It only reads. It calls a tool only with `--call`, and only one whose `annotatio
 
 No dependencies. Node.js 20 or later.
 
+## Catch it on every deploy
+
+`action.yml` runs the check on each successful deployment and turns the deploy check red when the page ships without
+its key, or anything else blocks visitors. Copy [`examples/deploy-check.yml`](examples/deploy-check.yml) to
+`.github/workflows/`. For a protected Vercel preview, give it Vercel's Protection Bypass for Automation secret: the
+check sends it to the page's own origin only.
+
 ## Tests
 
 ```bash
 npm test
 ```
 
-20 tests run each check on an in-memory web: a site set up as the README says, a missing key, a key stated on the wrong host or a stale key, a key that ends in a dash, a key in a TXT record, a site on a shared host such as vercel.app, an MCP server on a subdomain, missing CORS, a session the browser cannot read, a tool result that the guard holds back, a bundled React page, redirects, and the hosted fetch's network guard.
+23 tests run each check on an in-memory web: a site set up as the README says, a missing key, a key stated on the wrong host or a stale key, a key that ends in a dash, a key in a TXT record, a site on a shared host such as vercel.app, an MCP server on a subdomain, missing CORS, a session the browser cannot read, a tool result that the guard holds back, a bundled React page, redirects, and the hosted fetch's network guard.
 
 ## Licence
 
